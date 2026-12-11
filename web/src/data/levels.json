@@ -1,0 +1,29 @@
+[
+  {
+    "id": 1,
+    "name": "Màn 1: Làng Bạch Đằng",
+    "waves": [
+      { "label": "Đợt 1/3", "interval": 3.5, "spawns": ["bandit", "bandit", "runner", "bandit", "bandit", "runner"] },
+      { "label": "Đợt 2/3", "interval": 2.8, "spawns": ["bandit", "shield", "runner", "bandit", "ranged", "bandit", "shield", "runner"] },
+      { "label": "Đợt cuối!", "interval": 1.8, "spawns": ["runner", "shield", "bandit", "siege", "ranged", "runner", "bandit", "siege", "shield", "bandit"] }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Màn 2: Ải Chi Lăng",
+    "waves": [
+      { "label": "Đợt 1/3", "interval": 3.0, "spawns": ["runner", "bandit", "shield", "runner", "ranged", "bandit"] },
+      { "label": "Đợt 2/3", "interval": 2.3, "spawns": ["shield", "ranged", "runner", "siege", "bandit", "shield", "ranged", "runner"] },
+      { "label": "Đợt cuối!", "interval": 1.6, "spawns": ["siege", "runner", "shield", "ranged", "siege", "runner", "shield", "siege", "ranged", "siege"] }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Màn 3: Thành Thăng Long",
+    "waves": [
+      { "label": "Đợt 1/3", "interval": 2.5, "spawns": ["runner", "shield", "ranged", "runner", "shield", "ranged"] },
+      { "label": "Đợt 2/3", "interval": 2.0, "spawns": ["siege", "runner", "shield", "ranged", "siege", "runner", "shield", "ranged"] },
+      { "label": "Đợt cuối!", "interval": 1.4, "spawns": ["siege", "siege", "runner", "shield", "ranged", "siege", "runner", "siege", "shield", "siege"] }
+    ]
+  }
+]

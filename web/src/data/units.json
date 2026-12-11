@@ -1,0 +1,8 @@
+{
+  "rice_bush": { "name": "Khóm Lúa", "cost": 50, "hp": 3, "cooldown": 3.0, "role": "econ" },
+  "archer": { "name": "Cung Thủ", "cost": 100, "hp": 3, "cooldown": 4.0, "role": "ranged", "proj": "arrow", "dmg": 1 },
+  "bamboo": { "name": "Lũy Tre", "cost": 50, "hp": 15, "cooldown": 5.0, "role": "tank" },
+  "spike": { "name": "Bẫy Chông", "cost": 25, "hp": 1, "cooldown": 4.0, "role": "trap", "dmg": 5 },
+  "fire": { "name": "Hoả Công", "cost": 125, "hp": 3, "cooldown": 6.0, "role": "ranged", "proj": "aoe", "dmg": 2 },
+  "drum": { "name": "Trống Đồng", "cost": 75, "hp": 5, "cooldown": 5.0, "role": "support", "slow": 0.5 }
+}
