@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import UNITS from './data/units.json';
 import ENEMIES_DATA from './data/enemies.json';
 import LEVELS from './data/levels.json';
+import BUILDINGS from './data/buildings.json';
+import I18N from './data/i18n.json';
+import { loadMeta, saveMeta } from './meta.js';
 
 const ROWS = 5;
 const COLS = 9;
@@ -9,19 +12,16 @@ const TILE_SIZE = 1.0;
 const GAP = 0.06;
 const SAVE_KEY = 'luy_tre_lang_save_v2';
 
-function loadSave() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-    return { version: 2, wins: raw.wins || 0, stars: raw.stars || {} };
-  } catch {
-    return { version: 2, wins: 0, stars: {} };
-  }
-}
-const saveData = loadSave();
-
+const meta = loadMeta();
+const saveData = meta;
 const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+const terrainGrid = Array.from({ length: ROWS }, (_, r) =>
+  Array.from({ length: COLS }, (__, c) => ((r === 2 && c >= 3 && c <= 5) ? 'mud' : (r === 0 || r === 4) && c <= 2 ? 'highland' : 'grass'))
+);
 let selectedUnit = 'rice_bush';
 let currentLevelIdx = 0;
+let heroCooldown = 0;
+let dayTime = 0;
 const unitCooldowns = { rice_bush: 0, archer: 0, bamboo: 0, spike: 0, fire: 0, drum: 0 };
 
 let rice = 100;
@@ -223,7 +223,8 @@ let qualityLevel = 'medium';
 const QUALITY_PR = { low: 0.75, medium: 1.0, high: Math.min(window.devicePixelRatio, 1.5) };
 renderer.setPixelRatio(QUALITY_PR[qualityLevel]);
 document.body.appendChild(renderer.domElement);
-scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+scene.add(ambientLight);
 
 // --- Slice 2.8: Living Background (wind sway shader + drifting clouds) ---
 const fieldMat = new THREE.ShaderMaterial({
@@ -258,9 +259,18 @@ const tileGeo = new THREE.BoxGeometry(TILE_SIZE - GAP, 0.12, TILE_SIZE - GAP);
 const tileMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7 });
 const tileInstanced = new THREE.InstancedMesh(tileGeo, tileMat, ROWS * COLS);
 const COLOR_EMPTY = new THREE.Color(0x588c44);
+const COLOR_MUD = new THREE.Color(0x6e5a3a);
+const COLOR_HIGHLAND = new THREE.Color(0x7fb069);
 const COLOR_OCCUPIED = new THREE.Color(0x3498db);
 const COLOR_HOVER = new THREE.Color(0x9be564);
 const dummy = new THREE.Object3D();
+
+function baseTileColor(r, c) {
+  if (grid[r][c]) return COLOR_OCCUPIED;
+  if (terrainGrid[r][c] === 'mud') return COLOR_MUD;
+  if (terrainGrid[r][c] === 'highland') return COLOR_HIGHLAND;
+  return COLOR_EMPTY;
+}
 
 for (let row = 0; row < ROWS; row++) {
   for (let col = 0; col < COLS; col++) {
@@ -268,7 +278,7 @@ for (let row = 0; row < ROWS; row++) {
     dummy.position.set(col * TILE_SIZE - offsetX, 0, row * TILE_SIZE - offsetZ);
     dummy.updateMatrix();
     tileInstanced.setMatrixAt(idx, dummy.matrix);
-    tileInstanced.setColorAt(idx, COLOR_EMPTY);
+    tileInstanced.setColorAt(idx, baseTileColor(row, col));
   }
 }
 tileInstanced.instanceMatrix.needsUpdate = true;
@@ -366,6 +376,105 @@ function selectUnit(unit) {
 }
 unitButtons.forEach((btn) => btn.addEventListener('click', () => { ensureAudio(); selectUnit(btn.dataset.unit); }));
 
+const villageOverlay = document.getElementById('village-overlay');
+const villageRes = document.getElementById('village-res');
+const villageBuildings = document.getElementById('village-buildings');
+const villageUpgrades = document.getElementById('village-upgrades');
+const villageHeroes = document.getElementById('village-heroes');
+const analyticsOptIn = document.getElementById('analytics-optin');
+const heroSkillBtn = document.getElementById('hero-skill-btn');
+
+function applyLang() {
+  const t = I18N[meta.lang] || I18N.vi;
+  document.getElementById('menu-title').textContent = t.title;
+  document.getElementById('start-btn').textContent = t.start;
+  document.getElementById('village-btn').textContent = t.village;
+  document.getElementById('lang-btn').textContent = t.lang;
+  document.getElementById('village-back-btn').textContent = t.back;
+  document.getElementById('resume-btn').textContent = t.resume;
+  heroSkillBtn.textContent = t.skill;
+}
+applyLang();
+
+function renderVillage() {
+  villageRes.textContent = `Lúa: ${meta.resources.rice} | Tre: ${meta.resources.bamboo} | Gỗ: ${meta.resources.wood}`;
+  villageBuildings.innerHTML = '';
+  for (const [k, b] of Object.entries(BUILDINGS)) {
+    const btn = document.createElement('button');
+    btn.className = 'ctrl-btn';
+    btn.textContent = `${meta.lang === 'en' ? b.name_en : b.name_vi} Lv.${meta.buildings[k]} (+${b.ratePerHour}/h)`;
+    btn.onclick = () => {
+      const [resKey, cost] = Object.entries(b.cost)[0];
+      if (meta.resources[resKey] >= cost) {
+        meta.resources[resKey] -= cost;
+        meta.buildings[k] += 1;
+        saveMeta(meta);
+        renderVillage();
+      }
+    };
+    villageBuildings.appendChild(btn);
+  }
+  villageUpgrades.innerHTML = '';
+  for (const uKey of ['hp', 'dmg', 'cooldown']) {
+    const btn = document.createElement('button');
+    btn.className = 'ctrl-btn';
+    btn.textContent = `Nâng ${uKey.toUpperCase()} Lv.${meta.upgrades[uKey]} (20 Tre)`;
+    btn.onclick = () => {
+      if (meta.resources.bamboo >= 20) {
+        meta.resources.bamboo -= 20;
+        meta.upgrades[uKey] += 1;
+        saveMeta(meta);
+        renderVillage();
+      }
+    };
+    villageUpgrades.appendChild(btn);
+  }
+  villageHeroes.innerHTML = '';
+  for (const [hKey, hName] of [['tran_hung_dao', 'Trần Hưng Đạo'], ['le_loi', 'Lê Lợi'], ['hai_ba_trung', 'Hai Bà Trưng']]) {
+    const btn = document.createElement('button');
+    btn.className = 'ctrl-btn';
+    btn.textContent = hName;
+    btn.style.borderColor = meta.hero === hKey ? '#f1c40f' : '#4a5568';
+    btn.onclick = () => { meta.hero = hKey; saveMeta(meta); renderVillage(); };
+    villageHeroes.appendChild(btn);
+  }
+  analyticsOptIn.checked = meta.analyticsOptIn;
+}
+
+document.getElementById('village-btn').addEventListener('click', () => {
+  startOverlay.style.display = 'none';
+  renderVillage();
+  villageOverlay.style.display = 'flex';
+});
+document.getElementById('village-back-btn').addEventListener('click', () => {
+  villageOverlay.style.display = 'none';
+  startOverlay.style.display = 'flex';
+});
+document.getElementById('lang-btn').addEventListener('click', () => {
+  meta.lang = meta.lang === 'vi' ? 'en' : 'vi';
+  saveMeta(meta);
+  applyLang();
+});
+analyticsOptIn.addEventListener('change', () => {
+  meta.analyticsOptIn = analyticsOptIn.checked;
+  saveMeta(meta);
+});
+
+function triggerHeroSkill() {
+  if (gameState !== 'playing' || heroCooldown > 0) return;
+  heroCooldown = 15.0;
+  playDrum();
+  shakeTime = 0.25;
+  shakeIntensity = 0.25;
+  enemies.forEach((e) => {
+    if (meta.hero === 'le_loi') e.hp -= 3;
+    else if (meta.hero === 'hai_ba_trung') e.slowTimer = 5.0;
+    else e.hp -= 1.5;
+    e.hpFill.scale.x = Math.max(0, e.hp / e.maxHp);
+  });
+}
+heroSkillBtn.addEventListener('click', triggerHeroSkill);
+
 document.getElementById('start-btn').addEventListener('click', () => {
   ensureAudio();
   startOverlay.style.display = 'none';
@@ -392,6 +501,7 @@ let showDebug = false;
 window.addEventListener('keydown', (e) => {
   const keyMap = { '1': 'rice_bush', '2': 'archer', '3': 'bamboo', '4': 'spike', '5': 'fire', '6': 'drum', '7': 'shovel' };
   if (keyMap[e.key]) selectUnit(keyMap[e.key]);
+  else if (e.key === 'q' || e.key === 'Q') triggerHeroSkill();
   else if (e.key === 'F3') { e.preventDefault(); showDebug = !showDebug; debugHud.style.display = showDebug ? 'block' : 'none'; }
   else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
     if (gameState === 'playing') { gameState = 'paused'; pauseOverlay.style.display = 'flex'; }
@@ -507,12 +617,17 @@ function showBanner(text) {
 
 function endGame(state, message) {
   gameState = state;
-  if (state === 'victory') {
-    saveData.wins += 1;
-    const lvlId = LEVELS[currentLevelIdx].id;
-    saveData.stars[lvlId] = Math.max(saveData.stars[lvlId] || 0, 3);
-    localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+  if (meta.analyticsOptIn) {
+    meta.stats.played += 1;
+    if (state === 'victory') meta.stats.wins += 1;
+    else meta.stats.losses += 1;
   }
+  if (state === 'victory') {
+    meta.wins += 1;
+    const lvlId = LEVELS[currentLevelIdx].id;
+    meta.stars[lvlId] = Math.max(meta.stars[lvlId] || 0, 3);
+  }
+  saveMeta(meta);
   statusText.textContent = message;
   statusOverlay.style.display = 'flex';
 }
@@ -592,6 +707,11 @@ function animate(now) {
   const delta = rawDelta * timeScale;
   pMat.uniforms.uTime.value += delta;
   fieldMat.uniforms.uTime.value += delta;
+  dayTime += delta * 0.05;
+  const dayBright = 0.72 + Math.sin(dayTime) * 0.22;
+  ambientLight.color.setRGB(dayBright, dayBright * 0.96, dayBright * 0.9);
+  if (heroCooldown > 0) heroCooldown = Math.max(0, heroCooldown - delta);
+  heroSkillBtn.style.opacity = heroCooldown > 0 ? '0.5' : '1';
 
   for (const key of Object.keys(unitCooldowns)) {
     if (unitCooldowns[key] > 0) unitCooldowns[key] = Math.max(0, unitCooldowns[key] - delta);

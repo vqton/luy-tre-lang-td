@@ -1,0 +1,5 @@
+{
+  "granary": { "name_vi": "Kho Lúa", "name_en": "Granary", "resource": "rice", "ratePerHour": 60, "cost": { "wood": 20 } },
+  "bamboo_mill": { "name_vi": "Xưởng Tre", "name_en": "Bamboo Mill", "resource": "bamboo", "ratePerHour": 30, "cost": { "rice": 50 } },
+  "forge": { "name_vi": "Lò Rèn", "name_en": "Forge", "resource": "wood", "ratePerHour": 25, "cost": { "bamboo": 30 } }
+}

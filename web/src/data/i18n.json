@@ -1,0 +1,26 @@
+{
+  "vi": {
+    "title": "Lũy Tre Làng vs. Giặc Ngoại Xâm",
+    "start": "Bắt Đầu Trận",
+    "village": "Quản Lý Làng",
+    "back": "Quay Lại",
+    "resume": "Tiếp Tục",
+    "paused": "Tạm Dừng",
+    "victory": "Chiến Thắng!",
+    "gameover": "Thất Bại!",
+    "skill": "[Q] Kỹ Năng Tướng",
+    "lang": "Ngôn ngữ: VI"
+  },
+  "en": {
+    "title": "Bamboo Village vs. Invaders",
+    "start": "Start Battle",
+    "village": "Village",
+    "back": "Back",
+    "resume": "Resume",
+    "paused": "Paused",
+    "victory": "Victory!",
+    "gameover": "Game Over!",
+    "skill": "[Q] Hero Skill",
+    "lang": "Language: EN"
+  }
+}

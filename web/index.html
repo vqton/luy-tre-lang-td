@@ -214,15 +214,29 @@
     <div id="top-controls">
       <button id="speed-btn" class="ctrl-btn">x1</button>
       <button id="mute-btn" class="ctrl-btn">Âm thanh: Bật</button>
+      <button id="hero-skill-btn" class="ctrl-btn">[Q] Kỹ Năng Tướng</button>
     </div>
     <div id="wave-banner"></div>
     <div id="tutorial-hud">Hướng dẫn 1/4: Chọn [1] Khóm Lúa và đặt lên ô xanh ➔</div>
     <div id="debug-hud"></div>
     <div id="start-overlay" class="menu-overlay" style="display: flex;">
-      <h1>Lũy Tre Làng vs. Giặc Ngoại Xâm</h1>
+      <h1 id="menu-title">Lũy Tre Làng vs. Giặc Ngoại Xâm</h1>
       <p id="progress-text">Số lần chiến thắng: 0</p>
-      <div id="level-select" style="display: flex; gap: 10px;"></div>
-      <button id="start-btn">Bắt Đầu</button>
+      <div id="level-select" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;"></div>
+      <div style="display: flex; gap: 10px;">
+        <button id="start-btn">Bắt Đầu Trận</button>
+        <button id="village-btn">Quản Lý Làng</button>
+        <button id="lang-btn">Ngôn ngữ: VI</button>
+      </div>
+    </div>
+    <div id="village-overlay" class="menu-overlay">
+      <h1>Cảnh Làng & Nâng Cấp</h1>
+      <p id="village-res"></p>
+      <div id="village-buildings" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;"></div>
+      <div id="village-upgrades" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;"></div>
+      <div id="village-heroes" style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;"></div>
+      <label style="font-size: 14px; cursor: pointer;"><input type="checkbox" id="analytics-optin" /> Thống kê ẩn danh (tổng hợp thắng/thua)</label>
+      <button id="village-back-btn">Quay Lại</button>
     </div>
     <div id="pause-overlay" class="menu-overlay">
       <h1>Tạm Dừng</h1>
