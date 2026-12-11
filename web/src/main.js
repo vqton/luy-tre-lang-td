@@ -33,6 +33,11 @@ let enemyTimer = 0;
 let gameState = 'menu';
 let timeScale = 1;
 let isMuted = false;
+let reduceMotion = false;
+let morale = 0;
+let moraleBuffTimer = 0;
+let comboCount = 0;
+let comboTimer = 0;
 let shakeTime = 0;
 let shakeIntensity = 0.16;
 let hitstopTime = 0;
@@ -58,6 +63,9 @@ const progressText = document.getElementById('progress-text');
 const levelSelectEl = document.getElementById('level-select');
 const muteBtn = document.getElementById('mute-btn');
 const speedBtn = document.getElementById('speed-btn');
+const motionBtn = document.getElementById('motion-btn');
+const moraleBtn = document.getElementById('morale-btn');
+const wavePreviewEl = document.getElementById('wave-preview');
 const unitButtons = Array.from(document.querySelectorAll('.unit-btn'));
 
 progressText.textContent = `Chiến thắng: ${saveData.wins}`;
@@ -294,6 +302,56 @@ scene.add(previewSprite);
 
 // --- Slice 2.5: InstancedMesh Bullets (pool 64 = 1 draw call) ---
 const BULLET_POOL = 64;
+// --- A1: Active Rice Bundles (InstancedMesh pool 32 = 1 draw call) ---
+const RICE_POOL = 32;
+const riceGeo = new THREE.SphereGeometry(0.18, 8, 8);
+const riceMat = new THREE.MeshBasicMaterial({ color: 0xf1c40f });
+const riceInstanced = new THREE.InstancedMesh(riceGeo, riceMat, RICE_POOL);
+riceInstanced.frustumCulled = false;
+const riceBundles = Array.from({ length: RICE_POOL }, () => ({ active: false, x: 0, z: 0, life: 0 }));
+for (let i = 0; i < RICE_POOL; i++) {
+  dummy.scale.set(0, 0, 0);
+  dummy.updateMatrix();
+  riceInstanced.setMatrixAt(i, dummy.matrix);
+}
+scene.add(riceInstanced);
+
+function spawnRiceBundle(x, z) {
+  const slot = riceBundles.find((b) => !b.active);
+  if (!slot) return;
+  slot.active = true;
+  slot.x = x;
+  slot.z = z;
+  slot.life = 6.0;
+}
+
+function addMorale(amount) {
+  morale = Math.min(100, morale + amount);
+  moraleBtn.textContent = `[E] Trống Đồng (${Math.floor(morale)}%)`;
+  moraleBtn.disabled = morale < 100;
+}
+
+function triggerMoraleDrum() {
+  if (gameState !== 'playing' || morale < 100) return;
+  morale = 0;
+  moraleBuffTimer = 6.0;
+  moraleBtn.textContent = '[E] Trống Đồng (0%)';
+  moraleBtn.disabled = true;
+  playDrum();
+  defenders.forEach((d) => {
+    if (d.type === 'bamboo') {
+      d.hp = d.maxHp;
+      d.hpFill.scale.x = 1;
+    }
+  });
+  showBanner('Trống Đồng Khí Thế!');
+}
+moraleBtn.addEventListener('click', triggerMoraleDrum);
+motionBtn.addEventListener('click', () => {
+  reduceMotion = !reduceMotion;
+  motionBtn.textContent = reduceMotion ? 'Chuyển động: Giảm' : 'Chuyển động: Đủ';
+});
+
 const bulletGeo = new THREE.SphereGeometry(0.12, 8, 8);
 const bulletMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const bulletInstanced = new THREE.InstancedMesh(bulletGeo, bulletMat, BULLET_POOL);
@@ -501,6 +559,7 @@ let showDebug = false;
 window.addEventListener('keydown', (e) => {
   const keyMap = { '1': 'rice_bush', '2': 'archer', '3': 'bamboo', '4': 'spike', '5': 'fire', '6': 'drum', '7': 'shovel' };
   if (keyMap[e.key]) selectUnit(keyMap[e.key]);
+  else if (e.key === 'e' || e.key === 'E') triggerMoraleDrum();
   else if (e.key === 'q' || e.key === 'Q') triggerHeroSkill();
   else if (e.key === 'F3') { e.preventDefault(); showDebug = !showDebug; debugHud.style.display = showDebug ? 'block' : 'none'; }
   else if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
@@ -553,6 +612,18 @@ window.addEventListener('pointerdown', (event) => {
   if (!cell) return;
   const { row, col } = cell;
   const idx = row * COLS + col;
+
+  // A1: Click to collect rice bundle on this cell
+  const bx = col * TILE_SIZE - offsetX;
+  const bz = row * TILE_SIZE - offsetZ;
+  const bundle = riceBundles.find((b) => b.active && Math.abs(b.x - bx) < 0.45 && Math.abs(b.z - bz) < 0.45);
+  if (bundle) {
+    bundle.active = false;
+    rice += 35;
+    addMorale(10);
+    emitParticles(bx, 0.3, bz, 0xf1c40f, 8);
+    return;
+  }
 
   if (selectedUnit === 'shovel') {
     const target = grid[row][col];
@@ -726,12 +797,39 @@ function animate(now) {
     if (cdEl) cdEl.style.background = cd > 0 ? `conic-gradient(rgba(0,0,0,0.7) ${((cd / spec.cooldown) * 360)}deg, transparent 0deg)` : 'none';
   });
 
-  if (shakeTime > 0) {
+  if (shakeTime > 0 && !reduceMotion) {
     shakeTime -= rawDelta;
     camera.position.set(BASE_CAM_POS.x + (Math.random() - 0.5) * shakeIntensity, BASE_CAM_POS.y + (Math.random() - 0.5) * shakeIntensity, BASE_CAM_POS.z);
   } else {
     camera.position.copy(BASE_CAM_POS);
   }
+
+  if (moraleBuffTimer > 0) moraleBuffTimer = Math.max(0, moraleBuffTimer - delta);
+  if (comboTimer > 0) {
+    comboTimer -= delta;
+    if (comboTimer <= 0) comboCount = 0;
+  }
+
+  // A1: Update rice bundles
+  let riceDirty = false;
+  for (let i = 0; i < RICE_POOL; i++) {
+    const b = riceBundles[i];
+    if (b.active) {
+      b.life -= delta;
+      if (b.life <= 0) {
+        b.active = false;
+        rice += 15;
+        dummy.scale.set(0, 0, 0);
+      } else {
+        dummy.position.set(b.x, 0.32 + Math.sin(b.life * 5) * 0.06, b.z);
+        dummy.scale.set(1, 1, 1);
+      }
+      dummy.updateMatrix();
+      riceInstanced.setMatrixAt(i, dummy.matrix);
+      riceDirty = true;
+    }
+  }
+  if (riceDirty) riceInstanced.instanceMatrix.needsUpdate = true;
 
   riceTimer += delta;
   if (riceTimer >= 5.0) {
@@ -749,6 +847,8 @@ function animate(now) {
   if (waveIndex < level.waves.length) {
     const wave = level.waves[waveIndex];
     waveLabel.textContent = `${level.name} - ${wave.label}`;
+    const nextWave = level.waves[waveIndex + 1];
+    wavePreviewEl.textContent = nextWave ? `Sắp tới: ${[...new Set(nextWave.spawns)].join(', ')}` : 'Đợt cuối!';
     enemyTimer += delta;
     if (enemyTimer >= wave.interval && waveSpawned < wave.spawns.length) {
       if (waveSpawned === 0) { playDrum(); showBanner(wave.label); }
@@ -821,7 +921,7 @@ function animate(now) {
     d.timer += delta;
     if (d.type === 'rice_bush' && d.timer >= 6.0) {
       d.timer = 0;
-      rice += 25;
+      spawnRiceBundle(d.mesh.position.x, d.mesh.position.z);
     } else if (d.type === 'drum' && d.timer >= 3.0) {
       d.timer = 0;
       playDrum();
@@ -838,7 +938,7 @@ function animate(now) {
         if (tileInstanced.instanceColor) tileInstanced.instanceColor.needsUpdate = true;
         defenders.splice(i, 1);
       }
-    } else if ((d.type === 'archer' || d.type === 'fire') && d.timer >= FIRE_INTERVAL) {
+    } else if ((d.type === 'archer' || d.type === 'fire') && d.timer >= (moraleBuffTimer > 0 ? FIRE_INTERVAL * 0.5 : FIRE_INTERVAL)) {
       const hasTarget = enemies.some((e) => e.row === d.row && e.mesh.position.x > d.mesh.position.x);
       if (hasTarget && bullets.length < BULLET_POOL) {
         d.timer = 0;
@@ -884,6 +984,11 @@ function animate(now) {
           emitParticles(enemy.mesh.position.x, 0.45, enemy.mesh.position.z, 0x7f8c8d, 16);
           scene.remove(enemy.mesh);
           enemies.splice(j, 1);
+          addMorale(15);
+          comboCount += 1;
+          comboTimer = 3.0;
+          if (comboCount === 3) showBanner('Tuyệt!');
+          else if (comboCount >= 5) showBanner('Liên Hoàn!');
         }
         break;
       }
